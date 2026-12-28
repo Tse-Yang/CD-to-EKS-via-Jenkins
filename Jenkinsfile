@@ -1,41 +1,38 @@
-def gv
+#!/usr/bin.env groovy
 
-pipeline {   
+pipeline {
     agent any
-    tools {
-        maven 'Maven'
-    }
     stages {
-        stage("init") {
+        stage("build app") {
             steps {
                 script {
-                    gv = load "script.groovy"
-                }
-            }
-        }
-        stage("build jar") {
-            steps {
-                script {
-                    gv.buildJar()
+                    echo "building the application..."
 
                 }
             }
         }
-
         stage("build image") {
             steps {
                 script {
-                    gv.buildImage()
+                    echo "Build image..."
                 }
             }
         }
 
         stage("deploy") {
+            environment {
+                AWS_SECRET_ACCESS_KEY = credentials('jenkins_aws_secret_access_key')
+                AWS_ACCESS_KEY_ID = credentials('jenkins_aws_access_key_id')
+                AWS_REGION = 'eu-central-2'
+                AWS_DEFAULT_REGION = 'eu-central-2'
+            }
             steps {
                 script {
-                    gv.deployApp()
+                    echo "Deploying the Docker image..."
+                    sh 'kubectl create deployment nginx-deployment --image=nginx'
+
                 }
             }
-        }               
+        }
     }
-} 
+}
