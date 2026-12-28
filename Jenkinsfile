@@ -1,41 +1,42 @@
-def gv
+#!/usr/bin/env groovy
 
-pipeline {   
+@Library('maven-shared-lib')_
+
+pipeline {
     agent any
     tools {
-        maven 'Maven'
+        maven 'maven-3.9'
     }
+
     stages {
-        stage("init") {
+        stage("test") {
             steps {
-                script {
-                    gv = load "script.groovy"
+                script{
+                    test()
+
                 }
             }
         }
         stage("build jar") {
             steps {
-                script {
-                    gv.buildJar()
-
+                script{
+                    buildJar()
                 }
             }
         }
-
-        stage("build image") {
+        stage("build and push image") {
             steps {
-                script {
-                    gv.buildImage()
+                script{
+                    echo "build and push image"  
                 }
             }
         }
-
         stage("deploy") {
             steps {
-                script {
-                    gv.deployApp()
+                script{
+                   echo 'deploying the application'  
                 }
             }
-        }               
+        }
     }
-} 
+}
