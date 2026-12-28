@@ -1,31 +1,46 @@
-def gv
+#!/usr/bin.env groovy
 
 pipeline {   
     agent any
     tools {
-        maven 'Maven'
+        maven 'maven-3.9'
     }
     stages {
-        stage("init") {
+        stage("increment version") {
             steps {
                 script {
-                    gv = load "script.groovy"
+                    echo 'incrementing app version...'
+                    sh 'mvn build-helper:parse-version versions:set \
+                        -DnewVersion=\\\${parsedVersion.majorVersion}.\\\${parsedVersion.minorVersion}.\\\${parsedVersion.nextIncrementalVersion} \
+                        versions:commit'
+                    def matcher = readFile('pom.xml') =~ '<version>(.+)</version>'
+                    def version = matcher[0][1]
+                    env.IMAGE_NAME = "$version-$BUILD_NUMBER"
                 }
             }
-        }
-        stage("build jar") {
+        }    
+        stage("build app") {
             steps {
                 script {
-                    gv.buildJar()
+                    echo "Building the application..."
+                    sh 'mvn clean package'
 
                 }
             }
         }
-
         stage("build image") {
             steps {
                 script {
-                    gv.buildImage()
+                    echo "Building the image..."
+                    sh "docker build -t tseyan/my-jm-app:${IMAGE_NAME} ."
+                    withCredentials([usernamePassword(
+                        credentialsId: "docker-hub-repo",
+                        usernameVariable: 'USER',
+                        passwordVariable: 'PASS'
+                    )]) {
+                        sh 'echo $PASS| docker login -u $USER --password-stdin'
+                        sh "docker push tseyan/my-jm-app:${IMAGE_NAME}"
+                    }
                 }
             }
         }
@@ -33,7 +48,24 @@ pipeline {
         stage("deploy") {
             steps {
                 script {
-                    gv.deployApp()
+                    echo "Deploy the application..."
+
+                }
+            }
+        }
+        stage("commit version update") {
+            steps {
+                script {
+                    withCredentials([usernamePassword(
+                        credentialsId: "jenkins2026",
+                        usernameVariable: "USER",
+                        passwordVariable: "PASS"
+                    )]) { 
+                        sh 'git remote set-url origin "https://$USER:$PASS@gitlab.com/Tseyang/jenkins-cd-eks-deploy.git"'
+                        sh 'git add .'
+                        sh 'git commit -m "ci:jenkins jobs"'
+                        sh 'git push origin HEAD:jenkins-jobs'
+                    }
                 }
             }
         }               
